@@ -1,0 +1,35 @@
+# Local execution, private notes and development archives
+/results/
+/experiment/runs/
+/experiment/mock-evidence/
+/learning_notes.md
+/learning_answers.md
+/development_report.md
+
+# Local credentials and tool configuration
+.env
+.env.*
+*.pem
+*.key
+*.p12
+auth.json
+credentials.json
+.azure/
+.aws/
+.codex/
+.agents/
+.ssh/
+.netrc
+
+# Python and editor artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+.DS_Store
+.idea/
+.vscode/
+*.log
+*.tmp

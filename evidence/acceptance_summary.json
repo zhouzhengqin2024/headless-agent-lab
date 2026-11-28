@@ -1,0 +1,179 @@
+{
+  "scope": "Sanitized local evidence. These are summaries, not original CLI transcripts.",
+  "mvp_status": "PASSED",
+  "cli_version_checked": "0.171.0",
+  "new_headless_calls": 0,
+  "environment_probe": {
+    "codex_sandbox_apply": "operation_not_permitted",
+    "unix_socket_bind": "operation_not_permitted",
+    "experiment_directory_write": "passed"
+  },
+  "historical_real_read_only": [
+    {
+      "task": "count-python",
+      "exit_code": 0,
+      "answer_at_time_of_run": 4
+    },
+    {
+      "task": "count-tests",
+      "exit_code": 0,
+      "answer_at_time_of_run": 2
+    }
+  ],
+  "historical_blocked_count_calls": [
+    {
+      "seconds": 0.233,
+      "exit_code": 1,
+      "usage": null
+    },
+    {
+      "seconds": 0.037,
+      "exit_code": 1,
+      "usage": null
+    }
+  ],
+  "historical_real_repair": {
+    "state": "blocked_at_startup",
+    "execution_success": false,
+    "verification_success": false,
+    "process_exit_code": 1,
+    "check_exit_codes": {
+      "defect": 1
+    },
+    "seconds": 0.274,
+    "usage": null
+  },
+  "new_local_baselines": [
+    {
+      "case": "baseline-1",
+      "headless_calls": 0,
+      "check_exit_codes": {
+        "defect": 1,
+        "regression": 0
+      }
+    },
+    {
+      "case": "baseline-2",
+      "headless_calls": 0,
+      "check_exit_codes": {
+        "defect": 1,
+        "regression": 0
+      }
+    }
+  ],
+  "historical_mock_counts": [
+    {
+      "expected": 10,
+      "actual": 999,
+      "verification_success": false
+    },
+    {
+      "expected": 10,
+      "actual": 10,
+      "verification_success": true
+    }
+  ],
+  "historical_mock_repair": {
+    "model_was_mocked": true,
+    "baseline_exit_codes": {
+      "defect": 1,
+      "regression": 0
+    },
+    "attempts": [
+      {
+        "execution_success": true,
+        "verification_success": false,
+        "process_exit_code": 0,
+        "check_exit_codes": {
+          "defect": 1
+        },
+        "seconds": 0.027,
+        "usage": null
+      },
+      {
+        "execution_success": true,
+        "verification_success": true,
+        "process_exit_code": 0,
+        "check_exit_codes": {
+          "defect": 0,
+          "regression": 0
+        },
+        "seconds": 0.055,
+        "usage": null
+      }
+    ]
+  },
+  "independently_audited_real_repair_calls": 2,
+  "real_repair_acceptance": {
+    "environment": "ordinary Mac terminal",
+    "event_thread_ids_distinct": true,
+    "before_sha256": "67bff5f6f37fe1b4ee8a648a14d44de676e83e8e4047be412aeb487821882865",
+    "after_sha256": "344b60f94d56bde98d31927e27753b37d787405b9162ca53f0ec33bb8c619f92",
+    "checker_sha256": "b8371b90fbc0c228b195782ee8f0df07f3186e6645e94aa3be0f304b0878e135",
+    "diff": "--- before/shipping.py\n+++ after/shipping.py\n@@ -2,6 +2,6 @@\n \n \n def shipping_fee(subtotal_cents):\n-    if subtotal_cents > 5000:\n+    if subtotal_cents >= 5000:\n         return 0\n     return 599\n",
+    "runs": [
+      {
+        "case": "mac-terminal-repair-1",
+        "report": {
+          "state": "passed",
+          "attempts": 1,
+          "reason": "verified",
+          "execution_success": true,
+          "verification_success": true,
+          "calls": 1
+        },
+        "baseline_exit_codes": {
+          "defect": 1,
+          "regression": 0
+        },
+        "verified_exit_codes": {
+          "defect": 0,
+          "regression": 0
+        },
+        "offline_recheck": "matched_baseline_and_post_fix",
+        "process_exit_code": 0,
+        "seconds_execution_and_verification": 12.635,
+        "usage": {
+          "input_tokens": 54449,
+          "cached_input_tokens": 45696,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 245,
+          "reasoning_output_tokens": 0
+        },
+        "event_count": 9,
+        "edit_evidence": "completed_shell_write"
+      },
+      {
+        "case": "mac-terminal-repair-2",
+        "report": {
+          "state": "passed",
+          "attempts": 1,
+          "reason": "verified",
+          "execution_success": true,
+          "verification_success": true,
+          "calls": 1
+        },
+        "baseline_exit_codes": {
+          "defect": 1,
+          "regression": 0
+        },
+        "verified_exit_codes": {
+          "defect": 0,
+          "regression": 0
+        },
+        "offline_recheck": "matched_baseline_and_post_fix",
+        "process_exit_code": 0,
+        "seconds_execution_and_verification": 15.232,
+        "usage": {
+          "input_tokens": 72715,
+          "cached_input_tokens": 67840,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 252,
+          "reasoning_output_tokens": 0
+        },
+        "event_count": 11,
+        "edit_evidence": "completed_file_update"
+      }
+    ]
+  }
+}

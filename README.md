@@ -1,0 +1,102 @@
+# Headless SWE Agent Lab
+
+使用 Python 标准库编排 Codex CLI 的小型代码修复实验。项目把目标、调用预算、测试验收和留痕放在编排层，源码分析与编辑由 Codex 提供。适合复现“代理提出修改，固定测试决定是否接受”的工程流程。
+
+## 核心功能
+
+- 单任务和 JSON 批次执行，支持按前置任务结果跳过依赖。
+- JSONL 事件、退出码、标准错误、最终输出和每轮独立验证记录。
+- 确定性的文件计数验证，失败反馈、最多两次额外重试、批次预算和 120 秒调用超时。
+- 从固定缺陷初始化独立工作目录，执行原缺陷测试、回归测试，记录补丁和测试结果。
+
+```mermaid
+flowchart LR
+    S["单任务命令"] --> A["run_agent.py：执行与记录"]
+    T["tasks.json"] --> B["run_tasks.py：依赖、预算与计数快照"]
+    R["修复实验命令"] --> F["repair_experiment.py：初始化与基线测试"]
+    B -->|配置验证| W["workflow.py：尝试与反馈"]
+    B -->|未配置验证| A
+    F -->|复现缺陷| W
+    W -->|调用执行函数| A
+    A --> C["Codex CLI：读取或编辑"]
+    A --> L["JSONL、最终回答与 CLI 状态"]
+    A -.->|返回执行状态| W
+    W -->|调用验证函数| D["独立验证：文件快照或固定测试"]
+    D -->|结论与反馈| W
+    W --> E["最终状态、验证与实验证据"]
+```
+
+## 目录
+
+```text
+run_agent.py               单任务 CLI 和通用 subprocess 调用
+run_tasks.py / tasks.json  批次入口与示例配置
+workflow.py                每轮记录、验证反馈与预算
+verifier.py                文件快照与独立计数规则
+repair_experiment.py       初始化和验收运费修复实验
+experiment/fixture/        原始缺陷程序和固定测试
+test_*.py                  离线测试
+evidence/                  脱敏的技术验收数据
+MVP_RELEASE_REPORT.md      实际验收与发布检查
+```
+
+## 环境与快速开始
+
+需要 Python 3.10+。跑离线测试无需安装依赖或登录。真实调用需要运行可用的 Codex CLI、有效认证和网络。macOS 上可通过 Homebrew 安装官方 CLI。本项目检查的版本为 `0.171.0`，详见 [Codex CLI 文档](https://developers.openai.com/codex/cli)。
+
+```sh
+brew install --cask codex   # 已安装时跳过
+codex --version
+codex login status          # 如未登录，在终端运行 codex login
+python3 -B -m unittest -v
+```
+
+在项目根目录运行：
+
+```sh
+python3 -B run_agent.py '只读检查当前目录，简要说明项目结构。'
+python3 -B run_tasks.py --max-calls 5
+```
+
+单任务默认使用只读沙箱，输出在 `results/`，重复运行会更新该目录的单任务输出。批次输出保存在 `results/tasks/run-*/`。配置项为 `id`、`prompt`，可添加 `verify`（`python` 或 `tests`）和 `depends_on`（引用排在前面的任务 ID 的数组）。未配置 `verify` 的旧任务只有执行状态。退出码为 0 代表进程正常结束；配置了验证的任务还需要独立规则通过。
+
+## 复现真实修复实验
+
+在普通 Mac 终端进入项目根目录，先检查是否能启动沙箱。以下预检不调用模型：
+
+```sh
+command -v codex
+codex --version
+codex login status
+codex sandbox /usr/bin/true
+```
+
+预检通过后运行第一次实验：
+
+```sh
+python3 -B repair_experiment.py --max-calls 3
+```
+
+终端会打印本次输出目录。检查该目录下的 `report.json`。若发现 `environment_blocked` 或 `stderr.txt` 明确显示本地权限、登录或环境受阻，停止验收并保留记录。若没有环境阻塞，使用同一条命令运行第二次，包含第一次的普通业务失败情形。两次合计最多六次 Headless 调用，每次从未修复模板建立全新的工作目录。
+
+结果保存在 `experiment/runs/run-*/`。每次验收须确认：
+
+1. `baseline.json` 的缺陷测试退出 1，回归测试退出 0。缺陷为小计恰好 5000 分仍被收取 599 分。
+2. `report.json` 的 `state` 为 `passed`，`execution_success` 和 `verification_success` 均为 `true`。
+3. 通过轮次的 `repair/attempt-N/` 包含真实 CLI 的 `events.jsonl`、独立测试日志 `defect.txt` 和 `regression.txt`，二者退出码在 `verification.json` 中均为 0，并有对应的 `change.diff`。
+
+只复现基线可运行 `python3 -B repair_experiment.py --max-calls 0`。这会写基线证据并返回非零，因为没有执行修复。
+
+## 验收结果与限制
+
+**MVP 技术验收通过。** 在普通 Mac 终端完成两个独立的真实 Codex 修复实验。每次从原始缺陷开始、调用一次，均将 `subtotal_cents > 5000` 改为 `subtotal_cents >= 5000`。原缺陷测试从失败变为通过，两项回归测试在修复前后均通过。发布收尾离线核对了两组事件、代码快照、固定测试哈希和补丁，并实际重跑了保存的前后快照。
+
+早期受管执行环境曾在 CLI 初始化阶段拒绝本地 socket 和子沙箱。验收改在普通 Mac 终端完成，权限限制没有被修改。17 项离线测试覆盖编排、依赖、超时、有限重试和验证边界。两次真实实验都在首轮通过。失败后的反馈和重试流程由 Mock 验证，真实模型在重试中的表现尚未验证。两个样本仅验证该运费边界缺陷可重复修复。
+
+可复核资料见 [脱敏验收摘要](evidence/acceptance_summary.json) 和 [MVP 验收报告](MVP_RELEASE_REPORT.md)。早期真实只读批次报告的文件数是当时结果，缺少原文件快照，不能代表当前数量。
+
+## 安全边界与 AI 辅助开发
+
+计数任务只读。修复入口将工作目录限定到新建的实验副本，使用 `workspace-write`、禁用审批提权并排除默认临时写入目录。固定测试不在代理工作目录，编排器核对测试完整性并在独立 Python 进程中对保存的候选快照执行。候选代码限制为本练习所需的简单语法。真实日志可能含本地路径或提示词，默认排除在发布之外。工作区沙箱不是完整的读隔离，也不应作为运行任意不受信代码的通用边界。
+
+本项目使用 AI 协助实现、测试和文档编写。Python 层处理执行、验证、依赖和记录，Codex 负责代理推理、工具调用和代码编辑。实验验证仅覆盖一个人为构造的运费缺陷，不能据此推断通用自动修复能力。
