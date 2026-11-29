@@ -23,7 +23,8 @@ except ImportError:
 # Test double only: stands in for an agent edit so the pipeline can be checked offline.
 MOCK_FIX = ("    if term.upper() not in GENERIC_ACRONYMS:",
             "    if term.upper() not in GENERIC_ACRONYMS | {'ABOUT', 'US', 'KEY', 'REQUIREMENTS', "
-            "'UK', 'WHAT', 'WE', 'OFFER'}:")
+            "'UK', 'WHAT', 'WE', 'OFFER', 'THE', 'ROLE', 'WHO', 'YOU', 'ARE', 'QUALIFICATIONS', "
+            "'EU', 'BENEFITS'}:")
 
 
 def edit(work, name, old, new):

@@ -135,7 +135,7 @@ def build_prompt(baseline_output: str) -> str:
         "你在维护一个真实的 Django 项目 FitGap（简历与职位描述的技能差距分析）。"
         "当前目录是它的独立副本。\n\n"
         "业务问题：职位描述中的全大写章节标题和地名缩写被识别成了“技能”，"
-        "例如 ABOUT US、KEY RESPONSIBILITIES、REQUIREMENTS:、WHAT WE OFFER、UK-based、US travel。"
+        "例如 ABOUT US、KEY RESPONSIBILITIES、REQUIREMENTS:、WHAT WE OFFER、UK-based、US travel。这些只是例子：固定测试还会用你看不到的其他常见章节标题和地名缩写来检查，所以修复必须能推广到同类情况，不能只把例子里的词逐个列出来。"
         "这些词随后被当成缺失技能，拉低匹配分：简历含 Python、SQL，职位要求同样只有 Python、SQL，"
         "却只得到很低的分数。\n\n"
         "验收标准（外部程序会用固定测试检查，你看不到该测试文件）：\n"
