@@ -33,3 +33,4 @@ venv/
 .vscode/
 *.log
 *.tmp
+/applications/fitgap/runs/

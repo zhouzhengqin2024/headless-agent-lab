@@ -87,6 +87,27 @@ python3 -B repair_experiment.py --max-calls 3
 
 只复现基线可运行 `python3 -B repair_experiment.py --max-calls 0`。这会写基线证据并返回非零，因为没有执行修复。
 
+## 真实应用：修复 FitGap 的技能误判缺陷
+
+`applications/fitgap/` 把同一套编排（`run_agent`、`run_verified`、`Budget`，核心文件未改）用于真实项目 [FitGap](https://github.com/zhouzhengqin2024/FitGap)。缺陷未经人为构造：职位描述里的全大写标题和地名缩写（ABOUT US、REQUIREMENTS、UK 等）被识别成"技能"并计为缺失。例如简历和职位都只要求 Python、SQL，匹配分却只有 33%。
+
+- 固定验收测试 `acceptance_test.py`：标题词和地名不再算作技能，匹配分为 100；GDPR、SAP 这类真实缩写仍被识别。该文件不进入代理工作目录，每次验证注入到全新副本里运行。
+- 回归测试：FitGap 现有的 `analysis.tests`（355 项）。
+- 代理只能修改技能提取相关的 4 个文件，修改 `analysis/tests.py` 会直接判失败且不重试。
+- 每次运行输出到 `applications/fitgap/runs/run-*/`：`task.json`、`baseline.json`、每轮的 `events.jsonl`、`change.diff`、测试日志、`report.json`、`report.md`，通过时附 `fix.patch`。
+
+在普通 Mac 终端运行（FitGap 与本仓库放在同一父目录下）：
+
+```sh
+python3 -m venv ~/.venvs/fitgap && ~/.venvs/fitgap/bin/pip install -r ../FitGap/requirements.txt
+# 只跑基线，不调用模型：验收测试应失败 2 项，355 项回归测试通过
+~/.venvs/fitgap/bin/python -B applications/fitgap/repair_fitgap.py --fitgap ../FitGap --max-calls 0
+# 真实修复：最多 3 轮 Codex 调用
+~/.venvs/fitgap/bin/python -B applications/fitgap/repair_fitgap.py --fitgap ../FitGap --max-calls 3
+```
+
+适配器离线测试（Codex 用 Mock，FitGap 测试真实运行）：`cd applications/fitgap && ~/.venvs/fitgap/bin/python -B -m unittest -v test_repair_fitgap`。
+
 ## 验收结果与限制
 
 **MVP 技术验收通过。** 在普通 Mac 终端完成两个独立的真实 Codex 修复实验。每次从原始缺陷开始、调用一次，均将 `subtotal_cents > 5000` 改为 `subtotal_cents >= 5000`。原缺陷测试从失败变为通过，两项回归测试在修复前后均通过。发布收尾离线核对了两组事件、代码快照、固定测试哈希和补丁，并实际重跑了保存的前后快照。
