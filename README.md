@@ -123,6 +123,21 @@ python3 -m venv ~/.venvs/fitgap && ~/.venvs/fitgap/bin/pip install -r ../FitGap/
 
 本次通过额外样本检验修复，但固定测试的失败输出可能向模型暴露样本，不能视为严格盲测，也不能证明所有 JD 均能正确处理。真实失败后的重试尚未验证；标题正则可能误滤真实技能，候选代码验证仍缺乏完整的宿主隔离。此次文档更新依据用户提供的终端报告，未独立重跑原始实验。见 [脱敏实验摘要](evidence/fitgap_heldout_summary.json)。
 
+## 自我修复：用同一套编排修复编排器自己
+
+`applications/self/` 让代理修复它自己审查出的缺陷：`run_verified` 调用 `verify` 时没有接住异常，检查环节一出错整个编排就崩溃，`final_status.json` 写不出来。
+
+- 代理只拿到核心文件的副本（不含 `applications/`），看不到考题 `acceptance_test.py`；考题含 1 个公开用例和 2 个隐藏用例（其他异常类型、出错后重试）。
+- 回归测试：现有 17 项 `test_*.py`。改动任何 `test_*.py` 直接判失败且不重试；只允许改 `workflow.py`。
+- 输出到 `applications/self/runs/run-*/`，格式与 FitGap 适配器相同。
+
+```sh
+python3 -B applications/self/repair_self.py --max-calls 0   # 只跑基线：考题 3 项失败，17 项回归通过
+python3 -B applications/self/repair_self.py --max-calls 3   # 真实修复
+```
+
+离线测试（Codex 用 Mock）：`cd applications/self && python3 -B -m unittest -v test_repair_self`。
+
 ## 验收结果与限制
 
 **MVP 技术验收通过。** 在普通 Mac 终端完成两个独立的真实 Codex 修复实验。每次从原始缺陷开始、调用一次，均将 `subtotal_cents > 5000` 改为 `subtotal_cents >= 5000`。原缺陷测试从失败变为通过，两项回归测试在修复前后均通过。发布收尾离线核对了两组事件、代码快照、固定测试哈希和补丁，并实际重跑了保存的前后快照。
