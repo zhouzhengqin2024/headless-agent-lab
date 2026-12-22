@@ -34,3 +34,4 @@ venv/
 *.log
 *.tmp
 /applications/fitgap/runs/
+/applications/self/runs/
