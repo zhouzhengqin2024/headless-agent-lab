@@ -106,6 +106,8 @@ python3 -m venv ~/.venvs/fitgap && ~/.venvs/fitgap/bin/pip install -r ../FitGap/
 ~/.venvs/fitgap/bin/python -B applications/fitgap/repair_fitgap.py --fitgap ../FitGap --max-calls 3
 ```
 
+真实运行结果：第 1 次 1 次调用通过但补丁过拟合，加入隐藏测试后第 2 次 1 次调用通过 5 项验收和 355 项回归，补丁可推广到未见过的标题。详见 [FitGap 修复运行记录](evidence/fitgap_repair_runs.md)。
+
 适配器离线测试（Codex 用 Mock，FitGap 测试真实运行）：`cd applications/fitgap && ~/.venvs/fitgap/bin/python -B -m unittest -v test_repair_fitgap`。
 
 ## 验收结果与限制
