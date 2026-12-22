@@ -100,13 +100,26 @@ python3 -B repair_experiment.py --max-calls 3
 
 ```sh
 python3 -m venv ~/.venvs/fitgap && ~/.venvs/fitgap/bin/pip install -r ../FitGap/requirements.txt
-# 只跑基线，不调用模型：验收测试应失败 2 项，355 项回归测试通过
+# 只跑基线，不调用模型：预期验收失败，现有回归测试通过
 ~/.venvs/fitgap/bin/python -B applications/fitgap/repair_fitgap.py --fitgap ../FitGap --max-calls 0
 # 真实修复：最多 3 轮 Codex 调用
 ~/.venvs/fitgap/bin/python -B applications/fitgap/repair_fitgap.py --fitgap ../FitGap --max-calls 3
 ```
 
 适配器离线测试（Codex 用 Mock，FitGap 测试真实运行）：`cd applications/fitgap && ~/.venvs/fitgap/bin/python -B -m unittest -v test_repair_fitgap`。
+
+### 新增验收样本后的真实修复结果
+
+根据用户提供的本地 Mac 终端报告（运行 ID `run-0c9vpt13`，FitGap 源提交 `515c6d28`），新增 held-out 样本后从原始缺陷重新执行修复：
+
+| 指标 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 固定验收测试（含新增样本） | 5 项中 3 项失败 | 5/5 通过 |
+| 原项目回归测试 | 355/355 通过 | 355/355 通过 |
+
+总耗时 **162.052 秒**，真实 Codex 调用 **1 次（上限 3 次）**，首轮通过。补丁在 `analysis/skill_candidates.py` 增加章节标题模式及地名缩写过滤。补丁尚未应用到原始 FitGap 或部署上线。
+
+本次通过额外样本检验修复，但固定测试的失败输出可能向模型暴露样本，不能视为严格盲测，也不能证明所有 JD 均能正确处理。真实失败后的重试尚未验证；标题正则可能误滤真实技能，候选代码验证仍缺乏完整的宿主隔离。此次文档更新依据用户提供的终端报告，未独立重跑原始实验。见 [脱敏实验摘要](evidence/fitgap_heldout_summary.json)。
 
 ## 验收结果与限制
 
@@ -120,4 +133,4 @@ python3 -m venv ~/.venvs/fitgap && ~/.venvs/fitgap/bin/pip install -r ../FitGap/
 
 计数任务只读。修复入口将工作目录限定到新建的实验副本，使用 `workspace-write`、禁用审批提权并排除默认临时写入目录。固定测试不在代理工作目录，编排器核对测试完整性并在独立 Python 进程中对保存的候选快照执行。候选代码限制为本练习所需的简单语法。真实日志可能含本地路径或提示词，默认排除在发布之外。工作区沙箱不是完整的读隔离，也不应作为运行任意不受信代码的通用边界。
 
-本项目使用 AI 协助实现、测试和文档编写。Python 层处理执行、验证、依赖和记录，Codex 负责代理推理、工具调用和代码编辑。实验验证仅覆盖一个人为构造的运费缺陷，不能据此推断通用自动修复能力。
+本项目使用 AI 协助实现、测试和文档编写。Python 层处理执行、验证、依赖和记录，Codex 负责代理推理、工具调用和代码编辑。实验验证覆盖一个人为构造的运费缺陷和一个 FitGap 真实技能误判缺陷，不能据此推断通用自动修复能力。
