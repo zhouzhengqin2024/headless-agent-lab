@@ -1,0 +1,42 @@
+{
+  "source": "User-provided Mac terminal report; raw logs and patch were not independently re-run or inspected on the host for this documentation update.",
+  "run_id": "run-0c9vpt13",
+  "fitgap_source_commit": "515c6d28e5546aa0a175bcd1f9adba4d1186aea7",
+  "adapter_revision": "a7d1841",
+  "state": "passed",
+  "reason": "verified",
+  "elapsed_seconds": 162.052,
+  "codex_calls": 1,
+  "max_calls": 3,
+  "baseline": {
+    "acceptance": {
+      "tests": 5,
+      "failures": 3,
+      "exit_code": 1
+    },
+    "regression": {
+      "tests": 355,
+      "exit_code": 0
+    }
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "acceptance": {
+        "tests": 5,
+        "exit_code": 0
+      },
+      "regression": {
+        "tests": 355,
+        "exit_code": 0
+      }
+    }
+  ],
+  "patch_summary": "Updated analysis/skill_candidates.py with heading-pattern filtering and location abbreviation exclusions; original FitGap repository and deployment were not updated in this experiment.",
+  "limitations": [
+    "One real call; no observed real model retry in this run.",
+    "Held-out test source is external to the agent workspace, but failure output may reveal examples to the model.",
+    "Passing these tests does not establish generalisation across all job descriptions; heading heuristics may filter valid skills.",
+    "Candidate test execution is not fully isolated from the host."
+  ]
+}
