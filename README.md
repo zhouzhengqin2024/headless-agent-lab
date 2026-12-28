@@ -6,7 +6,7 @@
 
 - 单任务和 JSON 批次执行，支持按前置任务结果跳过依赖。
 - JSONL 事件、退出码、标准错误、最终输出和每轮独立验证记录。
-- 确定性的文件计数验证，失败反馈、最多两次额外重试、批次预算和 120 秒调用超时。
+- 确定性的文件计数验证，失败反馈、最多两次额外重试、批次预算和默认 1000 秒调用超时（支持每次调用覆盖）。
 - 从固定缺陷初始化独立工作目录，执行原缺陷测试、回归测试，记录补丁和测试结果。
 
 ```mermaid
@@ -89,7 +89,7 @@ python3 -B repair_experiment.py --max-calls 3
 
 ## 真实应用：修复 FitGap 的技能误判缺陷
 
-`applications/fitgap/` 把同一套编排（`run_agent`、`run_verified`、`Budget`，核心文件未改）用于真实项目 [FitGap](https://github.com/zhouzhengqin2024/FitGap)。缺陷未经人为构造：职位描述里的全大写标题和地名缩写（ABOUT US、REQUIREMENTS、UK 等）被识别成"技能"并计为缺失。例如简历和职位都只要求 Python、SQL，匹配分却只有 33%。
+`applications/fitgap/` 把同一套编排（`run_agent`、`run_verified`、`Budget`）用于真实项目 [FitGap](https://github.com/zhouzhengqin2024/FitGap)。缺陷未经人为构造：职位描述里的全大写标题和地名缩写（ABOUT US、REQUIREMENTS、UK 等）被识别成"技能"并计为缺失。例如简历和职位都只要求 Python、SQL，匹配分却只有 33%。
 
 - 固定验收测试 `acceptance_test.py`：标题词和地名不再算作技能，匹配分为 100；GDPR、SAP 这类真实缩写仍被识别。该文件不进入代理工作目录，每次验证注入到全新副本里运行。
 - 回归测试：FitGap 现有的 `analysis.tests`（355 项）。
@@ -122,6 +122,27 @@ python3 -m venv ~/.venvs/fitgap && ~/.venvs/fitgap/bin/pip install -r ../FitGap/
 总耗时 **162.052 秒**，真实 Codex 调用 **1 次（上限 3 次）**，首轮通过。补丁在 `analysis/skill_candidates.py` 增加章节标题模式及地名缩写过滤。补丁尚未应用到原始 FitGap 或部署上线。
 
 本次通过额外样本检验修复，但固定测试的失败输出可能向模型暴露样本，不能视为严格盲测，也不能证明所有 JD 均能正确处理。真实失败后的重试尚未验证；标题正则可能误滤真实技能，候选代码验证仍缺乏完整的宿主隔离。此次文档更新依据用户提供的终端报告，未独立重跑原始实验。见 [脱敏实验摘要](evidence/fitgap_heldout_summary.json)。
+
+## FitGap 验收完整性修复与回归
+
+已审查并应用隔离任务生成的补丁，并补强两项审查发现：候选伪造 `Ran N tests / OK` 输出，以及不完整基线把回归数量降低。可信探针在导入候选前安装 unittest 执行观察，父进程从不可修改测试源码独立提取测试身份清单，逐项核对开始、结束、成功和跳过/失败记录；五项验收及全部预期回归都必须完整通过。文本摘要仅用于辅助检查与留痕。
+
+保留了[独立回归和隔离修复任务](tasks/fitgap-verification/README.md)。当前默认基线已通过，零预算检查返回 `already_verified`，不会调用 Codex 或生成新补丁；旧版适配器可通过 `--baseline-target` 只读载入，在副本中复现、修复、验证并重试。任务外层同样核对结构化执行记录，防止导入候选时打印假摘要后提前退出。
+
+```sh
+python3 -B -m unittest -v
+python3 -B regressions/test_fitgap_execution.py -v
+python3 -B tasks/fitgap-verification/test_task.py -v
+python3 -B tasks/fitgap-verification/run_task.py --max-calls 0
+# 使用已安装真实 FitGap 依赖的 Python；包含完整 355 项回归及 5 项验收
+/path/to/fitgap/python -B -m unittest discover -s applications/fitgap -p test_repair_fitgap.py -v
+```
+
+此前七项测试失败源于工作区默认超时已调为 1000 秒、测试仍固定要求 120 秒。本次保留 1000 秒，增加每次调用的 `timeout_seconds`；FitGap 传入自身的 600 秒配置，不再改写执行器全局常量。测试继续校验实际超时参数、退出码 124 和超时前日志，并新增独立覆盖参数及默认值不受污染的检查。
+
+验收记录：根目录 18 项、独立回归 4 项、隔离任务 6 项、真实 FitGap 适配器 4 项全部通过；真实项目在副本中完整执行 355 项回归及 5 项验收。没有新增真实模型调用，已知正确的业务编辑仅作为测试替代，不修改原始 FitGap。原补丁单独通过旧测试，但增强测试揭示两项缺口，不能把它原有的 `passed` 记录当作充分验收。详见[审查与脱敏证据](evidence/fitgap_verification_review.md)。
+
+观察器与候选仍在同一 Python 进程中，能够抵御已测试的输出伪造和提前退出，但不能证明可安全执行任意恶意 Python。可信测试源码和探针必须由编排器控制；动态测试生成暂不支持并直接拒绝。原始 FitGap、固定验收文件和主分支不随本次 PR 修改。
 
 ## 验收结果与限制
 

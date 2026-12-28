@@ -8,7 +8,7 @@ import sys
 
 
 PROJECT_DIR = Path(__file__).resolve().parent
-TIMEOUT_SECONDS = 120
+TIMEOUT_SECONDS = 1000
 PROMPT = "请只回答：我是通过 Python 自动调用的 Codex。"
 
 
@@ -18,7 +18,11 @@ def run_agent(
     prompt: str = PROMPT,
     results_dir: Path | None = None,
     repair: bool = False,
+    timeout_seconds: int | None = None,
 ) -> int:
+    timeout = TIMEOUT_SECONDS if timeout_seconds is None else timeout_seconds
+    if timeout <= 0:
+        raise ValueError("timeout_seconds 必须大于零")
     project_dir = Path(project_dir).resolve()
     results = results_dir if results_dir is not None else project_dir / "results"
     results.mkdir(exist_ok=True)
@@ -57,7 +61,7 @@ def run_agent(
                 stdin=subprocess.DEVNULL,
                 stdout=stdout,
                 stderr=stderr,
-                timeout=TIMEOUT_SECONDS,
+                timeout=timeout,
                 check=False,
             )
             status["returncode"] = completed.returncode
@@ -70,7 +74,7 @@ def run_agent(
                 status["success"] = True
                 exit_code = 0
         except subprocess.TimeoutExpired:
-            status["error"] = f"Codex 超过 {TIMEOUT_SECONDS} 秒，已终止"
+            status["error"] = f"Codex 超过 {timeout} 秒，已终止"
             exit_code = 124
         except (OSError, UnicodeError) as exc:
             status["error"] = f"{type(exc).__name__}: {exc}"
