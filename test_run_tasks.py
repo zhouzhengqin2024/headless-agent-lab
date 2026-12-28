@@ -25,7 +25,7 @@ class RunTasksTests(unittest.TestCase):
                 index = len(output_dirs)
                 task = tasks[index]
                 self.assertEqual(cwd, root)
-                self.assertEqual(timeout, 120)
+                self.assertEqual(timeout, 1000)
                 self.assertEqual(command[1:6], [
                     "exec", "--skip-git-repo-check", "--sandbox", "read-only", "--json",
                 ])

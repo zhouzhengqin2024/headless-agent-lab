@@ -1,0 +1,98 @@
+{
+  "scope": "Independently inspected supplied patch and ran local validation. Sanitized summary; raw logs remain local.",
+  "review_date": "2026-12-28",
+  "supplied_patch_sha256": "895a9e85dd95b81fe41f2a0a95f0f8f0b47c661f582947558a6cbc6cb419a934",
+  "supplied_patch_review": {
+    "original_contract_tests_passed": 2,
+    "strengthened_contract_tests": 4,
+    "strengthened_failures": 2,
+    "findings": [
+      "stdout summary forgery accepted",
+      "partial baseline execution accepted as regression count"
+    ]
+  },
+  "new_model_calls": 0,
+  "agent_edits_in_tests": "Controlled substitutes; actual verifier and test subprocesses ran. No claim of another real model repair.",
+  "final_validation": {
+    "root": {
+      "exit_code": 0,
+      "tests": 18,
+      "all_passed": true
+    },
+    "regression": {
+      "exit_code": 0,
+      "tests": 4,
+      "all_passed": true
+    },
+    "task": {
+      "exit_code": 0,
+      "tests": 6,
+      "all_passed": true
+    },
+    "fitgap": {
+      "exit_code": 0,
+      "tests": 4,
+      "all_passed": true
+    }
+  },
+  "total_outer_tests": 32,
+  "fitgap_source_commit": "515c6d28e5546aa0a175bcd1f9adba4d1186aea7",
+  "trusted_acceptance_sha256": "c24e906ad22882d4df285ccfba0547a7e24524f7c52252e8d5f41ae1aec5126f",
+  "real_fitgap_baseline": {
+    "acceptance": {
+      "exit_code": 1,
+      "expected_tests": 5,
+      "started": 5,
+      "stopped": 5,
+      "successes": 2,
+      "failures": 3,
+      "skips": 0
+    },
+    "regression": {
+      "exit_code": 0,
+      "expected_tests": 355,
+      "started": 355,
+      "stopped": 355,
+      "successes": 355,
+      "failures": 0,
+      "skips": 0
+    }
+  },
+  "real_fitgap_positive_control": {
+    "test": "FullRegressionTests.test_all_355_regressions_and_five_acceptance_tests_execute",
+    "acceptance": 5,
+    "regression": 355,
+    "assertions": "All trusted identities started, stopped and succeeded; no skips, errors, expected failures or unexpected successes. Known fixture edit in disposable copy only."
+  },
+  "timeout_resolution": {
+    "default_seconds": 1000,
+    "per_call_override_test_seconds": 37,
+    "fitgap_agent_timeout_seconds": 600,
+    "global_mutation_removed": true,
+    "return_code_on_timeout": 124,
+    "pre_timeout_logs_retained": true
+  },
+  "validated_code_sha256": {
+    "applications/fitgap/repair_fitgap.py": "3907f15b6aa51c8557902611892c7ccd8bb3ab7dc1f2a7759ebed9ce0f011b65",
+    "applications/fitgap/execution_evidence.py": "c9d03a6c2a0f96116d1088b35f1b56501cfa911fdd1834d48e53f08d97856d0d",
+    "applications/fitgap/execution_probe.py": "2a6cc41915205529b9f5447e0d9ab5e5f05a3b9e3fbca1887f6f802a0785e00b",
+    "applications/fitgap/test_repair_fitgap.py": "07c1085f6ced448cad28a84daf0896d9ec65dc9fa0bb1f08233169f6d5287943",
+    "run_agent.py": "786be24b11ccb6048302f5787ea9972d67274a0598764d37eee7b823ac954b4d",
+    "test_run_agent.py": "ef33ceb3494e3f2c41e328e2248549f26c2ba06774e43e53fbf3fea5f43da44e",
+    "test_run_tasks.py": "8164324a3239096698df98b32a4b8729cfaa44184369c041469ad416f7d8a504",
+    "regressions/test_fitgap_execution.py": "9433bb5602ae6329082bcf874333433469dd6ca3603dd8d573106c9b9442501a",
+    "tasks/fitgap-verification/run_task.py": "926239a42303b20f9aab261d4527ee81e2f820bdb98fbfb32f7caee7e09a2a33",
+    "tasks/fitgap-verification/test_task.py": "a545667056f6f847bb1f91d0b0a5ee67cc3d50557474752c832ca9c7391f5aaa"
+  },
+  "unchanged": [
+    "Fixed acceptance source",
+    "Original FitGap working tree",
+    "GitHub main branch"
+  ],
+  "limitations": [
+    "Unittest observer and candidate share a Python process; this is not protection against arbitrary malicious reflection, monkeypatching or report tampering.",
+    "Trusted full test sources and probe ownership are prerequisites. Static manifests reject unsupported dynamic test discovery.",
+    "The two other original audit findings (process-tree timeout cleanup and relative results path resolution) are outside this change.",
+    "No new real-model retry or business repair experiment was performed."
+  ]
+}

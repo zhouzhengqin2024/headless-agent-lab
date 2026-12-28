@@ -16,6 +16,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -28,11 +29,13 @@ sys.path.insert(0, str(APP_DIR.parents[1]))
 import run_agent as agent_core  # noqa: E402
 from verifier import write_json  # noqa: E402
 from workflow import MAX_ATTEMPTS, Budget, run_verified  # noqa: E402
+from applications.fitgap.execution_evidence import completed, test_manifest  # noqa: E402
 
 ACCEPTANCE_SOURCE = APP_DIR / "acceptance_test.py"
 ACCEPTANCE_TARGET = "analysis/test_heading_acceptance.py"
 ACCEPTANCE_LABEL = "analysis.test_heading_acceptance"
 REGRESSION_LABEL = "analysis.tests"
+ACCEPTANCE_COUNT = 5
 ALLOWED_CHANGES = {
     "analysis/skill_candidates.py",
     "analysis/skill_normalisation.py",
@@ -107,27 +110,69 @@ def run_tests(python: str, source: Path, label: str, output: Path, timeout: int,
               trusted: bytes) -> dict:
     """Run one Django test label in a fresh copy of `source` with the trusted test injected."""
     check = Path(mkdtemp(prefix="verify-", dir=output.parent))
+    started = monotonic()
+    evidence_file = check / "execution.json"
+    expected_ids = []
+    evidence = None
     try:
         shutil.copytree(source, check, dirs_exist_ok=True, symlinks=True,
                         ignore=shutil.ignore_patterns(*IGNORED_PARTS, *IGNORED_NAMES, "*.pyc"))
         (check / ACCEPTANCE_TARGET).write_bytes(trusted)
-        started = monotonic()
+        if label == ACCEPTANCE_LABEL:
+            expected_ids = test_manifest(trusted, ACCEPTANCE_LABEL)
+        else:
+            parts = label.split(".")
+            module = ".".join(parts[:2])
+            selected = parts[2] if len(parts) == 3 else None
+            if module != "analysis.tests" or len(parts) not in (2, 3):
+                raise ValueError("unsupported_test_label")
+            expected_ids = test_manifest((check / "analysis/tests.py").read_bytes(), module, selected)
         try:
             done = subprocess.run(
-                [python, "-B", "manage.py", "test", label, "--noinput", "-v", "1"],
+                [python, "-I", "-B", str(APP_DIR / "execution_probe.py"), str(check),
+                 str(evidence_file), str(check / "manage.py"), "test", label, "--noinput", "-v", "1"],
                 cwd=check, env=test_env(), stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout, check=False,
             )
             log, code = done.stdout, done.returncode
         except subprocess.TimeoutExpired as exc:
             log, code = (exc.stdout or b"") + b"\nVerification test timed out.\n", 124
+        if evidence_file.is_file() and not evidence_file.is_symlink():
+            try:
+                evidence = json.loads(evidence_file.read_text(encoding="utf-8"))
+            except (ValueError, UnicodeError):
+                pass
+    except (ValueError, SyntaxError, OSError) as exc:
+        log, code = f"Verification setup failed: {exc}\n".encode(), 1
     finally:
         shutil.rmtree(check, ignore_errors=True)
     output.write_bytes(log)
     text = log.decode("utf-8", errors="replace")
     return {"label": label, "exit_code": code, "seconds": round(monotonic() - started, 3),
             "summary": [line for line in text.splitlines() if line.startswith(("Ran ", "OK", "FAILED"))],
-            "output": text}
+            "output": text, "expected_test_ids": expected_ids, "execution": evidence}
+
+
+def completed_count(result: dict, *, baseline_failure: bool = False) -> int:
+    """Require framework events against a static manifest, then check the human summary."""
+    expected_ids = result.get("expected_test_ids", [])
+    if not completed(result, expected_ids, allow_failures=baseline_failure):
+        return 0
+    summary = result["summary"]
+    if len(summary) != 2:
+        return 0
+    ran, status = summary
+    match = re.fullmatch(r"Ran ([1-9][0-9]{0,8}) tests? in [0-9]+(?:\.[0-9]+)?s", ran.strip())
+    if not match:
+        return 0
+    if baseline_failure:
+        if result["exit_code"] != 1 or not re.fullmatch(r"FAILED \(failures=[1-9][0-9]*\)", status.strip()):
+            return 0
+    elif result["exit_code"] != 0 or status.strip() != "OK":
+        # unittest includes skips and expected failures in parentheses after OK.
+        return 0
+    count = int(match[1])
+    return count if count == len(expected_ids) else 0
 
 
 def build_prompt(baseline_output: str) -> str:
@@ -156,7 +201,6 @@ def run_repair(fitgap: Path, max_calls=MAX_ATTEMPTS, *, runs_dir: Path = APP_DIR
                agent_timeout=DEFAULT_AGENT_TIMEOUT) -> int:
     started = monotonic()
     budget = Budget(max_calls)
-    agent_core.TIMEOUT_SECONDS = agent_timeout  # read by run_agent at call time; core file unchanged
     runs_dir.mkdir(parents=True, exist_ok=True)
     folder = Path(mkdtemp(prefix="run-", dir=runs_dir))
     print(f"实验结果：{folder}", flush=True)
@@ -177,6 +221,8 @@ def run_repair(fitgap: Path, max_calls=MAX_ATTEMPTS, *, runs_dir: Path = APP_DIR
             "acceptance_test": str(ACCEPTANCE_SOURCE.name), "acceptance_sha256": trusted_hash,
             "acceptance_label": ACCEPTANCE_LABEL, "regression_label": REGRESSION_LABEL,
             "allowed_changes": sorted(ALLOWED_CHANGES), "max_calls": max_calls,
+            "regression_sha256": hashlib.sha256(pristine["analysis/tests.py"]).hexdigest(),
+            "expected_acceptance_count": ACCEPTANCE_COUNT,
             "test_timeout_seconds": test_timeout, "agent_timeout_seconds": agent_timeout}
     write_json(folder / "task.json", task)
 
@@ -187,9 +233,13 @@ def run_repair(fitgap: Path, max_calls=MAX_ATTEMPTS, *, runs_dir: Path = APP_DIR
                                 test_timeout, trusted),
     }
     write_json(folder / "baseline.json", baseline)
-    if baseline["acceptance"]["exit_code"] == 0 or "REQUIREMENTS" not in baseline["acceptance"]["output"] \
-            or baseline["regression"]["exit_code"] != 0:
+    task["expected_regression_count"] = len(baseline["regression"]["expected_test_ids"])
+    write_json(folder / "task.json", task)
+    regression_count = completed_count(baseline["regression"])
+    if (completed_count(baseline["acceptance"], baseline_failure=True) != ACCEPTANCE_COUNT
+            or "REQUIREMENTS" not in baseline["acceptance"]["output"] or not regression_count):
         report = {"state": "failed", "reason": "baseline_not_reproduced", "calls": 0, "task": task,
+                  "patch": None,
                   "seconds": round(monotonic() - started, 3)}
         write_json(folder / "report.json", report)
         write_summary(folder, report, baseline, None)
@@ -197,7 +247,8 @@ def run_repair(fitgap: Path, max_calls=MAX_ATTEMPTS, *, runs_dir: Path = APP_DIR
         return 1
 
     def execute(attempt, prompt):
-        return agent_core.run_agent(work, prompt=prompt, results_dir=attempt, repair=True)
+        return agent_core.run_agent(work, prompt=prompt, results_dir=attempt, repair=True,
+                                    timeout_seconds=agent_timeout)
 
     def verify(attempt, executed):
         expected = {"acceptance": 0, "regression": 0}
@@ -227,13 +278,16 @@ def run_repair(fitgap: Path, max_calls=MAX_ATTEMPTS, *, runs_dir: Path = APP_DIR
             verdict["reason"] = f"non_utf8_change: {exc}"
             return verdict
         actual = verdict["actual"]
-        actual["acceptance"] = run_tests(python, work, ACCEPTANCE_LABEL, attempt / "acceptance.txt",
-                                         test_timeout, trusted)
-        if actual["acceptance"]["exit_code"] == 0:
-            actual["regression"] = run_tests(python, work, REGRESSION_LABEL, attempt / "regression.txt",
-                                             test_timeout, trusted)
-        verdict["verification_success"] = all(
-            suite in actual and actual[suite]["exit_code"] == code for suite, code in expected.items())
+        for suite, label, count in (("acceptance", ACCEPTANCE_LABEL, ACCEPTANCE_COUNT),
+                                    ("regression", REGRESSION_LABEL, regression_count)):
+            result = run_tests(python, work, label, attempt / f"{suite}.txt", test_timeout, trusted)
+            actual[suite] = result
+            if (result["expected_test_ids"] != baseline[suite]["expected_test_ids"]
+                    or completed_count(result) != count):
+                result["verification_error"] = f"Expected Ran {count} tests and plain OK with exit code 0"
+                break
+        else:
+            verdict["verification_success"] = True
         verdict["reason"] = "passed" if verdict["verification_success"] else "fixed_tests_failed"
         for result in actual.values():  # keep feedback short; full logs are on disk
             result["output"] = result["output"][-4000:]

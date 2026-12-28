@@ -40,7 +40,8 @@ class AdapterTests(unittest.TestCase):
     def run_with(self, side_effects, max_calls=3):
         calls = []
 
-        def fake_agent(work, *, prompt, results_dir, repair):
+        def fake_agent(work, *, prompt, results_dir, repair, timeout_seconds):
+            self.assertEqual(timeout_seconds, adapter.DEFAULT_AGENT_TIMEOUT)
             calls.append(prompt)
             side_effects[len(calls) - 1](Path(work))
             (results_dir / "result.txt").write_text("done", encoding="utf-8")
@@ -82,6 +83,27 @@ class AdapterTests(unittest.TestCase):
         verdict = json.loads((folder / "repair/attempt-1/verification.json").read_text())
         self.assertEqual(verdict["reason"], "change_outside_allowed_files")
         self.assertIsNone(report["patch"])
+
+
+@unittest.skipUnless(READY, "需要 FitGap 仓库和其依赖")
+class FullRegressionTests(unittest.TestCase):
+    def test_all_355_regressions_and_five_acceptance_tests_execute(self):
+        """Use a known fixture edit; every real FitGap test still executes."""
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            work = root / "workspace"
+            adapter.copy_files(FITGAP, work, adapter.tracked_files(FITGAP))
+            original = (FITGAP / "analysis/skill_candidates.py").read_bytes()
+            edit(work, "analysis/skill_candidates.py", *MOCK_FIX)
+            trusted = adapter.ACCEPTANCE_SOURCE.read_bytes()
+            for label, expected in ((adapter.ACCEPTANCE_LABEL, 5), ("analysis.tests", 355)):
+                result = adapter.run_tests(
+                    adapter.sys.executable, work, label, root / f"{label}.txt", 600, trusted)
+                self.assertEqual(adapter.completed_count(result), expected, result["output"][-4000:])
+                self.assertEqual(len(result["expected_test_ids"]), expected)
+                self.assertEqual(len(result["execution"]["events"]["successes"]), expected)
+            self.assertEqual((FITGAP / "analysis/skill_candidates.py").read_bytes(), original)
+            self.assertEqual(adapter.ACCEPTANCE_SOURCE.read_bytes(), trusted)
 
 
 if __name__ == "__main__":

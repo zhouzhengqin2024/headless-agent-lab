@@ -29,7 +29,7 @@ class RunAgentTests(unittest.TestCase):
             self.assertIn("--ignore-user-config", command)
             self.assertIn("--ephemeral", command)
             self.assertEqual(kwargs["cwd"], work)
-            self.assertEqual(kwargs["timeout"], 120)
+            self.assertEqual(kwargs["timeout"], 1000)
 
     def simulate(self, returncode=0, answer="项目包含 Python 脚本。", timeout=False,
                  task=None):
@@ -46,7 +46,7 @@ class RunAgentTests(unittest.TestCase):
                 "exec", "--skip-git-repo-check", "--sandbox", "read-only", "--json",
                 "--output-last-message",
             ])
-            self.assertEqual(kwargs["timeout"], 120)
+            self.assertEqual(kwargs["timeout"], 1000)
             self.assertEqual(kwargs["stdin"], subprocess.DEVNULL)
             self.assertEqual(kwargs["cwd"], root)
             self.assertFalse(kwargs["check"])
@@ -55,7 +55,7 @@ class RunAgentTests(unittest.TestCase):
             kwargs["stdout"].write(events)
             kwargs["stderr"].write(b"simulated stderr\n")
             if timeout:
-                raise subprocess.TimeoutExpired(command, 120)
+                raise subprocess.TimeoutExpired(command, 1000)
             if answer is not None:
                 Path(command[7]).write_text(answer, encoding="utf-8")
             return subprocess.CompletedProcess(command, returncode)
@@ -105,7 +105,22 @@ class RunAgentTests(unittest.TestCase):
         self.assertEqual(code, 124)
         self.assertFalse(status["success"])
         self.assertIsNone(status["returncode"])
-        self.assertIn("120", (results / "stderr.txt").read_text())
+        self.assertIn("1000", (results / "stderr.txt").read_text())
+
+    def test_per_call_timeout_does_not_change_default_and_keeps_logs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def timeout(command, **kwargs):
+                self.assertEqual(kwargs["timeout"], 37)
+                kwargs["stdout"].write(b"before timeout\n")
+                raise subprocess.TimeoutExpired(command, 37)
+
+            with patch("run_agent.shutil.which", return_value="/mock/codex"), \
+                    patch("run_agent.subprocess.run", side_effect=timeout):
+                self.assertEqual(run_agent.run_agent(Path(tmp), timeout_seconds=37), 124)
+            self.assertEqual(run_agent.TIMEOUT_SECONDS, 1000)
+            results = Path(tmp) / "results"
+            self.assertIn("37 秒", (results / "stderr.txt").read_text())
+            self.assertEqual((results / "events.jsonl").read_bytes(), b"before timeout\n")
 
 
 if __name__ == "__main__":
